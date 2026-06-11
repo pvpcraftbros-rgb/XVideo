@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XVideo</title>
+
+<style>
+
+/* =========================
+   GLOBAL RESET
+========================= */
+
+body{
+margin:0;
+font-family:Arial;
+background:#0b0b10;
+color:white;
+overflow:hidden;
+}
+
+/* =========================
+   LOGIN SCREEN
+========================= */
+
+#auth{
+position:fixed;
+width:100%;
+height:100%;
+display:flex;
+flex-direction:column;
+justify-content:center;
+padding:20px;
+background:#0b0b10;
+}
+
+input,button{
+padding:12px;
+margin-top:10px;
+border:none;
+border-radius:10px;
+width:100%;
+font-size:14px;
+}
+
+button{
+background:#ff3b5c;
+color:white;
+font-weight:bold;
+}
+
+/* =========================
+   APP LAYOUT
+========================= */
+
+#app{
+display:none;
+height:100vh;
+flex-direction:column;
+}
+
+/* TOP BAR */
+#top{
+height:50px;
+background:#111;
+display:flex;
+align-items:center;
+justify-content:space-between;
+padding:0 12px;
+}
+
+/* SCREEN SYSTEM */
+.screen{
+display:none;
+flex:1;
+overflow:auto;
+padding:10px;
+}
+
+.screen.active{
+display:block;
+}
+
+/* NAV BAR */
+#nav{
+height:60px;
+background:#111;
+display:flex;
+justify-content:space-around;
+align-items:center;
+}
+
+.navbtn{
+font-size:12px;
+opacity:0.6;
+cursor:pointer;
+}
+
+.navbtn.active{
+opacity:1;
+color:#ff3b5c;
+}
+
+/* =========================
+   VIDEO CARDS
+========================= */
+
+.card{
+background:#1a1a22;
+border-radius:12px;
+margin-bottom:12px;
+overflow:hidden;
+}
+
+.thumb{
+height:160px;
+background:linear-gradient(45deg,#ff3b5c,#3b82f6);
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:bold;
+}
+
+.info{
+padding:10px;
+font-size:14px;
+}
+
+/* =========================
+   SHORTS
+========================= */
+
+.short{
+height:75vh;
+background:#222;
+display:flex;
+align-items:center;
+justify-content:center;
+border-radius:12px;
+margin-bottom:10px;
+font-size:18px;
+}
+
+/* =========================
+   PLAYER
+========================= */
+
+#player{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:black;
+display:none;
+z-index:10;
+}
+
+video{
+width:100%;
+height:60%;
+}
+
+/* =========================
+   COMMENTS
+========================= */
+
+.commentBox{
+padding:10px;
+background:#111;
+border-radius:10px;
+margin-top:10px;
+}
+
+.small{
+font-size:12px;
+opacity:0.7;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- =========================
+     LOGIN
+========================= -->
+
+<div id="auth">
+<h2>XVideo Login</h2>
+<input id="user" placeholder="Username">
+<input id="channel" placeholder="Channel name">
+<button onclick="login()">Enter XVideo</button>
+</div>
+
+<!-- =========================
+     APP
+========================= -->
+
+<div id="app">
+
+<div id="top">
+<div>XVideo</div>
+<div onclick="openSettings()">⚙</div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="screen active"></div>
+
+<!-- SHORTS -->
+<div id="shorts" class="screen">
+<div class="short">Short Video 1</div>
+<div class="short">Short Video 2</div>
+<div class="short">Short Video 3</div>
+</div>
+
+<!-- UPLOAD -->
+<div id="upload" class="screen">
+<h3>Upload</h3>
+<input id="title" placeholder="Video title">
+<input type="file" id="file">
+<button onclick="upload()">Upload</button>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="screen">
+<h3>Your Channel</h3>
+<div id="channelName"></div>
+<div id="myvideos"></div>
+</div>
+
+<!-- SEARCH -->
+<div id="search" class="screen">
+<h3>Search</h3>
+<input id="searchInput" placeholder="Search videos" oninput="search()">
+<div id="results"></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="screen">
+<h3>Settings</h3>
+<button onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<!-- PLAYER -->
+<div id="player">
+<video id="video" controls></video>
+
+<div class="commentBox">
+<input id="commentInput" placeholder="Write comment">
+<button onclick="addComment()">Send</button>
+<div id="comments"></div>
+</div>
+
+<button onclick="closePlayer()">Close</button>
+</div>
+
+<!-- NAV -->
+<div id="nav">
+<div class="navbtn active" onclick="nav('home',event)">Home</div>
+<div class="navbtn" onclick="nav('shorts',event)">Shorts</div>
+<div class="navbtn" onclick="nav('upload',event)">Upload</div>
+<div class="navbtn" onclick="nav('search',event)">Search</div>
+<div class="navbtn" onclick="nav('profile',event)">Profile</div>
+</div>
+
+<script>
+
+/* =========================
+   DATABASE
+========================= */
+
+let DB={
+videos:[],
+user:null,
+comments:{}
+};
+
+let currentVideo=null;
+
+/* =========================
+   LOGIN
+========================= */
+
+function login(){
+let u=document.getElementById("user").value;
+let c=document.getElementById("channel").value;
+if(!u||!c)return;
+
+DB.user={u,c};
+localStorage.setItem("xv",JSON.stringify(DB.user));
+start();
+}
+
+/* =========================
+   START
+========================= */
+
+function start(){
+document.getElementById("auth").style.display="none";
+document.getElementById("app").style.display="flex";
+document.getElementById("channelName").innerText=DB.user.c;
+render();
+}
+
+let saved=localStorage.getItem("xv");
+if(saved){
+DB.user=JSON.parse(saved);
+start();
+}
+
+/* =========================
+   NAV
+========================= */
+
+function nav(id,e){
+
+document.querySelectorAll(".screen")
+.forEach(s=>s.classList.remove("active"));
+
+document.querySelectorAll(".navbtn")
+.forEach(b=>b.classList.remove("active"));
+
+document.getElementById(id).classList.add("active");
+e.target.classList.add("active");
+
+}
+
+/* =========================
+   UPLOAD
+========================= */
+
+function upload(){
+
+let file=document.getElementById("file").files[0];
+let title=document.getElementById("title").value;
+
+if(!file)return;
+
+let url=URL.createObjectURL(file);
+
+DB.videos.push({
+title:title||"Untitled",
+url:url,
+likes:0
+});
+
+render();
+
+}
+
+/* =========================
+   RENDER HOME
+========================= */
+
+function render(){
+
+let home=document.getElementById("home");
+let prof=document.getElementById("myvideos");
+
+home.innerHTML="";
+prof.innerHTML="";
+
+DB.videos.forEach((v,i)=>{
+
+home.innerHTML+=`
+<div class="card" onclick="openVideo(${i})">
+<div class="thumb">VIDEO</div>
+<div class="info">${v.title}</div>
+</div>`;
+
+prof.innerHTML+=`
+<div class="card">
+<div class="info">${v.title}</div>
+</div>`;
+
+});
+
+}
+
+/* =========================
+   PLAYER
+========================= */
+
+function openVideo(i){
+
+currentVideo=i;
+
+document.getElementById("player").style.display="block";
+document.getElementById("video").src=DB.videos[i].url;
+
+loadComments();
+
+}
+
+/* =========================
+   COMMENTS SYSTEM
+========================= */
+
+function addComment(){
+
+let text=document.getElementById("commentInput").value;
+if(!text)return;
+
+if(!DB.comments[currentVideo]) DB.comments[currentVideo]=[];
+
+DB.comments[currentVideo].push(text);
+
+document.getElementById("commentInput").value="";
+
+loadComments();
+
+}
+
+function loadComments(){
+
+let box=document.getElementById("comments");
+box.innerHTML="";
+
+let list=DB.comments[currentVideo]||[];
+
+list.forEach(c=>{
+box.innerHTML+=`<div class="small">• ${c}</div>`;
+});
+
+}
+
+/* =========================
+   CLOSE PLAYER
+========================= */
+
+function closePlayer(){
+document.getElementById("player").style.display="none";
+document.getElementById("video").pause();
+}
+
+/* =========================
+   SEARCH
+========================= */
+
+function search(){
+
+let q=document.getElementById("searchInput").value.toLowerCase();
+let res=document.getElementById("results");
+
+res.innerHTML="";
+
+DB.videos
+.filter(v=>v.title.toLowerCase().includes(q))
+.forEach(v=>{
+res.innerHTML+=`
+<div class="card">
+<div class="info">${v.title}</div>
+</div>`;
+});
+
+}
+
+/* =========================
+   SETTINGS
+========================= */
+
+function openSettings(){
+document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+document.getElementById("settings").classList.add("active");
+}
+
+function logout(){
+localStorage.removeItem("xv");
+location.reload();
+}
+
+</script>
+
+</body>
+</html>
